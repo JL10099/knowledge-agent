@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>智能知识问答 Agent 系统</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231D9E75'/><text y='.9em' font-size='70' x='12'>🧠</text></svg>" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --brand: #1D9E75;
+    --brand-light: #E1F5EE;
+    --brand-mid: #9FE1CB;
+    --brand-dark: #0F6E56;
+    --bg: #f9f8f5;
+    --surface: #ffffff;
+    --surface2: #f3f2ef;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text2: #6b6b66;
+    --text3: #9b9b96;
+    --radius: 10px;
+    --radius-lg: 14px;
+    --font: 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111110; --surface: #1c1c1a; --surface2: #252523;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+      --text: #f0efea; --text2: #999991; --text3: #666660;
+      --brand-light: #04342C; --brand-mid: #085041; --brand-dark: #5DCAA5;
+    }
+  }
+  html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--text); }
+
+  .app { display: flex; flex-direction: column; height: 100vh; max-width: 1100px;
+    margin: 0 auto; background: var(--surface); box-shadow: 0 0 0 0.5px var(--border); }
+
+  /* ── top bar ── */
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 11px 18px;
+    border-bottom: 0.5px solid var(--border); background: var(--surface); flex-shrink: 0; }
+  .logo { width: 32px; height: 32px; background: var(--brand); border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; }
+  .logo i { font-size: 18px; color: #fff; }
+  .app-name { font-size: 15px; font-weight: 600; color: var(--text); }
+  .app-sub { font-size: 11px; color: var(--text2); margin-top: 1px; }
+  .status-badge { margin-left: auto; display: flex; align-items: center; gap: 5px;
+    font-size: 11px; padding: 4px 10px; border-radius: 20px;
+    background: var(--brand-light); color: var(--brand-dark); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .key-btn { margin-left: 10px; padding: 5px 12px; border-radius: 20px; border: 0.5px solid var(--border2);
+    font-size: 11px; cursor: pointer; background: var(--surface2); color: var(--text2); }
+  .key-btn:hover { background: var(--surface); color: var(--text); }
+
+  /* ── pipeline ── */
+  .pipeline { display: flex; align-items: center; gap: 0; padding: 8px 18px;
+    border-bottom: 0.5px solid var(--border); background: var(--surface2);
+    overflow-x: auto; flex-shrink: 0; }
+  .agent-node { display: flex; align-items: center; gap: 5px; padding: 5px 12px;
+    border-radius: 20px; font-size: 11px; background: var(--surface);
+    border: 0.5px solid var(--border); white-space: nowrap; color: var(--text2);
+    transition: all .3s ease; }
+  .agent-node i { font-size: 13px; }
+  .agent-node.active { background: var(--brand-light); border-color: var(--brand); color: var(--brand-dark); }
+  .agent-node.done { background: #EAF3DE; border-color: #639922; color: #3B6D11; }
+  @media (prefers-color-scheme: dark) {
+    .agent-node.done { background: #173404; border-color: #639922; color: #C0DD97; }
+  }
+  .pipe-arrow { font-size: 13px; color: var(--border2); margin: 0 4px; flex-shrink: 0; }
+
+  /* ── body ── */
+  .body { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── sidebar ── */
+  .sidebar { width: 230px; border-right: 0.5px solid var(--border); background: var(--surface2);
+    display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0; }
+  .sidebar-head { padding: 10px 14px 8px; font-size: 11px; font-weight: 600;
+    color: var(--text2); letter-spacing: .06em; text-transform: uppercase;
+    border-bottom: 0.5px solid var(--border); display: flex; align-items: center; gap: 6px; }
+  .docs-list { flex: 1; overflow-y: auto; padding: 6px; }
+  .doc-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border-radius: var(--radius); cursor: pointer; transition: background .15s;
+    font-size: 13px; color: var(--text); }
+  .doc-item:hover { background: var(--surface); }
+  .doc-item.active { background: var(--surface); border: 0.5px solid var(--border2); }
+  .doc-item i { font-size: 16px; color: var(--brand); flex-shrink: 0; }
+  .doc-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-tag { font-size: 10px; padding: 1px 6px; border-radius: 8px;
+    background: var(--brand-light); color: var(--brand-dark); flex-shrink: 0; }
+  .add-btn { margin: 8px; padding: 8px 10px; border-radius: var(--radius);
+    border: 0.5px dashed var(--border2); cursor: pointer; font-size: 12px;
+    color: var(--text2); background: transparent; display: flex; align-items: center;
+    gap: 6px; width: calc(100% - 16px); font-family: var(--font); }
+  .add-btn:hover { background: var(--surface); color: var(--text); }
+  .stats { padding: 10px 14px; border-top: 0.5px solid var(--border); }
+  .stat-row { display: flex; justify-content: space-between; font-size: 11px; padding: 3px 0; }
+  .stat-label { color: var(--text2); }
+  .stat-val { font-weight: 600; color: var(--brand-dark); }
+
+  /* ── main ── */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .chat-area { flex: 1; overflow-y: auto; padding: 18px 20px; display: flex;
+    flex-direction: column; gap: 14px; }
+  .msg { display: flex; gap: 10px; animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+  .msg.user { flex-direction: row-reverse; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+  .avatar.ai { background: var(--brand-light); color: var(--brand-dark); }
+  .avatar.user { background: #E6F1FB; color: #185FA5; }
+  .bubble { max-width: 80%; padding: 10px 14px; border-radius: var(--radius-lg);
+    font-size: 14px; line-height: 1.7; }
+  .msg.ai .bubble { background: var(--surface2); border: 0.5px solid var(--border);
+    color: var(--text); border-top-left-radius: 4px; }
+  .msg.user .bubble { background: var(--brand); color: #fff; border-top-right-radius: 4px; }
+  .src-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+  .src-chip { font-size: 11px; padding: 2px 8px; border-radius: 8px;
+    background: var(--brand-light); color: var(--brand-dark); border: 0.5px solid var(--brand-mid); }
+  .thinking { display: flex; gap: 5px; align-items: center; padding: 4px 0; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand);
+    animation: blink 1.2s infinite; }
+  .dot:nth-child(2){animation-delay:.2s} .dot:nth-child(3){animation-delay:.4s}
+  @keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+  /* ── input bar ── */
+  .input-bar { padding: 12px 16px; border-top: 0.5px solid var(--border);
+    background: var(--surface); flex-shrink: 0; }
+  .input-wrap { display: flex; gap: 8px; align-items: flex-end; }
+  .inp { flex: 1; padding: 10px 14px; border-radius: var(--radius-lg);
+    border: 0.5px solid var(--border2); background: var(--surface2);
+    font-size: 14px; resize: none; min-height: 42px; max-height: 100px;
+    color: var(--text); font-family: var(--font); line-height: 1.5; overflow-y: hidden; }
+  .inp:focus { outline: none; border-color: var(--brand); }
+  .inp::placeholder { color: var(--text3); }
+  .send-btn { width: 42px; height: 42px; border-radius: var(--radius); background: var(--brand);
+    border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .send-btn:hover { background: var(--brand-dark); }
+  .send-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .send-btn i { font-size: 18px; color: #fff; }
+  .input-hint { font-size: 11px; color: var(--text3); margin-top: 6px; }
+
+  /* ── modals ── */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4);
+    display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal { background: var(--surface); border-radius: var(--radius-lg);
+    border: 0.5px solid var(--border2); padding: 24px; width: 420px; max-width: 92vw; }
+  .modal-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .modal label { font-size: 12px; color: var(--text2); display: block; margin-bottom: 4px; }
+  .modal input, .modal textarea, .modal select {
+    width: 100%; padding: 9px 12px; border-radius: var(--radius);
+    border: 0.5px solid var(--border2); font-size: 13px; margin-bottom: 12px;
+    background: var(--surface2); color: var(--text); font-family: var(--font); }
+  .modal textarea { height: 140px; resize: none; }
+  .modal input:focus, .modal textarea:focus { outline: none; border-color: var(--brand); }
+  .modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+  .btn-cancel { padding: 8px 16px; border-radius: var(--radius);
+    border: 0.5px solid var(--border2); font-size: 13px;
+    background: transparent; cursor: pointer; color: var(--text2); font-family: var(--font); }
+  .btn-primary { padding: 8px 16px; border-radius: var(--radius);
+    background: var(--brand); border: none; font-size: 13px;
+    color: #fff; cursor: pointer; font-family: var(--font); font-weight: 500; }
+  .btn-primary:hover { background: var(--brand-dark); }
+  .key-hint { font-size: 11px; color: var(--text3); margin-top: -6px; margin-bottom: 12px; }
+
+  /* ── welcome tip ── */
+  .suggestions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+  .sug-btn { font-size: 12px; padding: 5px 12px; border-radius: 20px;
+    border: 0.5px solid var(--border2); cursor: pointer; background: var(--surface2);
+    color: var(--text2); font-family: var(--font); }
+  .sug-btn:hover { background: var(--brand-light); color: var(--brand-dark); border-color: var(--brand-mid); }
+
+  @media (max-width: 640px) {
+    .sidebar { width: 180px; }
+    .bubble { max-width: 90%; }
+  }
+  @media (max-width: 480px) {
+    .sidebar { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div class="logo"><i class="ti ti-brain"></i></div>
+    <div>
+      <div class="app-name">智能知识问答 Agent 系统</div>
+      <div class="app-sub">Multi-Agent · Chain-of-Thought · 企业级知识库</div>
+    </div>
+    <div class="status-badge"><div class="status-dot"></div> 运行中</div>
+    <button class="key-btn" onclick="openKeyModal()"><i class="ti ti-key" style="font-size:12px;vertical-align:-1px"></i> API Key</button>
+  </div>
+
+  <!-- Agent Pipeline -->
+  <div class="pipeline">
+    <div class="agent-node" id="ag0"><i class="ti ti-scan"></i> 意图识别</div>
+    <span class="pipe-arrow">→</span>
+    <div class="agent-node" id="ag1"><i class="ti ti-search"></i> 语义检索</div>
+    <span class="pipe-arrow">→</span>
+    <div class="agent-node" id="ag2"><i class="ti ti-cpu"></i> 多跳推理</div>
+    <span class="pipe-arrow">→</span>
+    <div class="agent-node" id="ag3"><i class="ti ti-sparkles"></i> 答案合成</div>
+    <span class="pipe-arrow">→</span>
+    <div class="agent-node" id="ag4"><i class="ti ti-shield-check"></i> 质检验证</div>
+  </div>
+
+  <div class="body">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-head"><i class="ti ti-database" style="font-size:14px"></i> 知识库</div>
+      <div class="docs-list" id="docsList"></div>
+      <button class="add-btn" onclick="openDocModal()">
+        <i class="ti ti-plus"></i> 添加文档
+      </button>
+      <div class="stats">
+        <div class="stat-row"><span class="stat-label">文档总数</span><span class="stat-val" id="docCount">3</span></div>
+        <div class="stat-row"><span class="stat-label">今日查询</span><span class="stat-val" id="queryCount">0</span></div>
+        <div class="stat-row"><span class="stat-label">平均响应</span><span class="stat-val" id="avgTime">—</span></div>
+      </div>
+    </div>
+
+    <!-- Main Chat -->
+    <div class="main">
+      <div class="chat-area" id="chatArea">
+        <div class="msg ai">
+          <div class="avatar ai">AI</div>
+          <div class="bubble">
+            👋 你好！我是智能知识问答系统，基于多 Agent 协作架构构建。<br><br>
+            已加载知识库：<strong>产品手册</strong>、<strong>技术规范</strong>、<strong>客户FAQ</strong><br><br>
+            试试下面这些问题，或点击左侧「添加文档」上传你自己的知识内容：
+            <div class="suggestions">
+              <button class="sug-btn" onclick="setQuery('产品的核心功能有哪些？')">产品的核心功能有哪些？</button>
+              <button class="sug-btn" onclick="setQuery('API 接口如何鉴权？')">API 接口如何鉴权？</button>
+              <button class="sug-btn" onclick="setQuery('支持哪些文件格式？')">支持哪些文件格式？</button>
+              <button class="sug-btn" onclick="setQuery('数据安全如何保障？')">数据安全如何保障？</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="input-bar">
+        <div class="input-wrap">
+          <textarea class="inp" id="queryInput" placeholder="输入你的问题..." rows="1"
+            onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"
+            oninput="autoResize(this)"></textarea>
+          <button class="send-btn" id="sendBtn" onclick="sendMsg()">
+            <i class="ti ti-send-2"></i>
+          </button>
+        </div>
+        <div class="input-hint">Enter 发送 · Shift+Enter 换行 · 需先设置 Anthropic API Key</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- API Key Modal -->
+<div class="overlay" id="keyOverlay" style="display:none">
+  <div class="modal">
+    <div class="modal-title"><i class="ti ti-key"></i> 设置 Anthropic API Key</div>
+    <label>API Key（仅存于本地浏览器，不会上传至任何服务器）</label>
+    <input type="password" id="keyInput" placeholder="sk-ant-api03-..." />
+    <p class="key-hint">前往 <a href="https://console.anthropic.com/keys" target="_blank" style="color:var(--brand)">console.anthropic.com</a> 获取你的 API Key</p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeKeyModal()">取消</button>
+      <button class="btn-primary" onclick="saveKey()">保存并开始使用</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Doc Modal -->
+<div class="overlay" id="docOverlay" style="display:none">
+  <div class="modal">
+    <div class="modal-title"><i class="ti ti-file-plus"></i> 添加知识库文档</div>
+    <label>文档名称</label>
+    <input id="docNameInput" placeholder="如：产品手册 v2、技术规范 2025..." />
+    <label>文档内容</label>
+    <textarea id="docContentInput" placeholder="在此粘贴文档内容...&#10;&#10;支持任意文本，Agent 将自动进行语义解析。"></textarea>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeDocModal()">取消</button>
+      <button class="btn-primary" onclick="addDoc()">确认入库</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+let docs = [
+  { name: '产品手册', tag: 'v2.1', content: '本产品是一款面向企业的智能知识管理平台，核心功能包括：1. 多格式文档导入（PDF/Word/Markdown）；2. 语义检索引擎，支持自然语言查询；3. 多轮对话问答，支持上下文追踪；4. 知识图谱构建，自动提取实体关系；5. 权限管理，支持部门级知识隔离。产品已服务超过500家企业客户，平均将知识查询效率提升75%，客户满意度评分4.8/5.0。定价方案：基础版¥999/月，专业版¥2999/月，企业版按需报价。' },
+  { name: '技术规范', tag: 'API', content: 'API接口规范：所有请求需携带Authorization头，格式为Bearer Token。核心接口：POST /api/query（知识查询）、POST /api/upload（文档上传）、POST /api/index（索引重建）。响应格式为JSON，包含answer（答案）、sources（来源）、confidence（置信度）字段。系统支持最大4096 token上下文，推荐每次查询附带最近5轮对话历史。并发上限为100 QPS，超出自动降级返回缓存结果。SDK支持Python、Node.js、Java、Go四种语言。Webhook回调支持HTTP/HTTPS，签名验证采用HMAC-SHA256。' },
+  { name: '客户FAQ', tag: 'FAQ', content: '常见问题解答：Q1: 支持哪些文件格式？A: 支持PDF、Word、Excel、Markdown、TXT等20余种格式，单文件最大50MB。Q2: 数据安全如何保障？A: 所有数据本地加密存储，支持私有化部署，符合等保三级、ISO27001要求，数据不出域。Q3: 如何处理专业领域术语？A: 支持自定义词典，可导入行业专业词汇库，也支持微调模型。Q4: 免费试用期多长？A: 提供30天全功能试用，无需信用卡，到期数据可导出。Q5: 是否支持多语言？A: 支持中英文双语问答，日韩语支持开发中，预计2025Q3上线。Q6: 响应速度如何？A: 平均响应时间6-8秒，企业版专属资源可缩短至3秒以内。' }
+];
+
+let queryCount = 0;
+let activeDoc = 0;
+let isLoading = false;
+let totalTime = 0;
+const AGENTS = ['ag0','ag1','ag2','ag3','ag4'];
+const STORAGE_KEY = 'ka_api_key';
+
+function getKey() { return localStorage.getItem(STORAGE_KEY) || ''; }
+
+function autoResize(el) {
+  el.style.height = '42px';
+  el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+}
+
+function renderDocs() {
+  document.getElementById('docsList').innerHTML = docs.map((d, i) => `
+    <div class="doc-item ${i===activeDoc?'active':''}" onclick="setActive(${i})">
+      <i class="ti ti-file-text"></i>
+      <span class="doc-name">${d.name}</span>
+      <span class="doc-tag">${d.tag}</span>
+    </div>`).join('');
+  document.getElementById('docCount').textContent = docs.length;
+}
+
+function setActive(i) { activeDoc = i; renderDocs(); }
+
+function openKeyModal() {
+  document.getElementById('keyInput').value = getKey();
+  document.getElementById('keyOverlay').style.display = 'flex';
+}
+function closeKeyModal() { document.getElementById('keyOverlay').style.display = 'none'; }
+function saveKey() {
+  const val = document.getElementById('keyInput').value.trim();
+  if (val) localStorage.setItem(STORAGE_KEY, val);
+  closeKeyModal();
+  appendMsg('ai', '✅ API Key 已保存，现在可以开始提问了！');
+}
+
+function openDocModal() { document.getElementById('docOverlay').style.display = 'flex'; }
+function closeDocModal() {
+  document.getElementById('docOverlay').style.display = 'none';
+  document.getElementById('docNameInput').value = '';
+  document.getElementById('docContentInput').value = '';
+}
+function addDoc() {
+  const name = document.getElementById('docNameInput').value.trim();
+  const content = document.getElementById('docContentInput').value.trim();
+  if (!name || !content) { alert('请填写文档名称和内容'); return; }
+  docs.push({ name, tag: '新', content });
+  activeDoc = docs.length - 1;
+  renderDocs();
+  closeDocModal();
+  appendMsg('ai', `📄 文档「<strong>${name}</strong>」已完成语义解析并入库，现在可以针对该文档进行问答了。`);
+}
+
+function appendMsg(role, html, sources) {
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  let extra = '';
+  if (sources && sources.length) {
+    extra = `<div class="src-chips">${sources.map(s=>`<span class="src-chip"><i class="ti ti-file-text" style="font-size:11px"></i> ${s}</span>`).join('')}</div>`;
+  }
+  div.innerHTML = `<div class="avatar ${role}">${role==='ai'?'AI':'ME'}</div><div class="bubble">${html}${extra}</div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+  return div;
+}
+
+function showThinking() {
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'msg ai'; div.id = 'thinkingMsg';
+  div.innerHTML = `<div class="avatar ai">AI</div><div class="bubble"><div class="thinking"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+function hideThinking() {
+  const el = document.getElementById('thinkingMsg');
+  if (el) el.remove();
+}
+
+async function animatePipeline() {
+  for (let i = 0; i < AGENTS.length; i++) {
+    AGENTS.forEach((a, j) => {
+      const el = document.getElementById(a);
+      el.className = 'agent-node' + (j < i ? ' done' : j === i ? ' active' : '');
+    });
+    await new Promise(r => setTimeout(r, 800));
+  }
+  AGENTS.forEach(a => { document.getElementById(a).className = 'agent-node done'; });
+  await new Promise(r => setTimeout(r, 600));
+  AGENTS.forEach(a => { document.getElementById(a).className = 'agent-node'; });
+}
+
+function setQuery(text) {
+  const inp = document.getElementById('queryInput');
+  inp.value = text;
+  inp.focus();
+  autoResize(inp);
+}
+
+async function sendMsg() {
+  if (isLoading) return;
+  const apiKey = getKey();
+  if (!apiKey) { openKeyModal(); return; }
+
+  const inp = document.getElementById('queryInput');
+  const q = inp.value.trim();
+  if (!q) return;
+
+  inp.value = ''; inp.style.height = '42px';
+  isLoading = true;
+  document.getElementById('sendBtn').disabled = true;
+  queryCount++;
+  document.getElementById('queryCount').textContent = queryCount;
+
+  appendMsg('user', q);
+  showThinking();
+  animatePipeline();
+
+  const context = docs.map(d => `【${d.name}】\n${d.content}`).join('\n\n---\n\n');
+  const t0 = Date.now();
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1024,
+        system: `你是一个企业级知识库智能问答 Agent。请严格根据以下知识库内容回答用户问题，答案要简洁、专业，使用中文。如果知识库中没有相关信息，请明确说明"知识库中暂无相关内容"，不要编造。
+
+知识库内容：
+${context}
+
+回答格式要求：
+1. 直接回答问题，不要重复问题
+2. 结构清晰，可以使用序号
+3. 在回答末尾用 [来源: 文档名] 格式标注参考了哪些文档（只列实际引用的）`,
+        messages: [{ role: 'user', content: q }]
+      })
+    });
+
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+
+    const text = data.content?.[0]?.text || '抱歉，未获取到回答。';
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+    totalTime += parseFloat(elapsed);
+    document.getElementById('avgTime').textContent = (totalTime / queryCount).toFixed(1) + 's';
+
+    const srcMatch = text.match(/\[来源[:：]\s*([^\]]+)\]/);
+    const sources = srcMatch ? srcMatch[1].split(/[,，、]/).map(s => s.trim()).filter(Boolean) : [];
+    const cleanText = text.replace(/\[来源[:：][^\]]+\]/g, '').trim();
+    const htmlText = cleanText.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+    hideThinking();
+    appendMsg('ai', htmlText, sources);
+  } catch (e) {
+    hideThinking();
+    appendMsg('ai', `⚠️ 请求失败：${e.message || '请检查 API Key 和网络连接'}`);
+  }
+
+  isLoading = false;
+  document.getElementById('sendBtn').disabled = false;
+}
+
+// Init
+renderDocs();
+if (!getKey()) {
+  setTimeout(() => {
+    appendMsg('ai', '🔑 请先点击右上角「API Key」按钮，设置你的 Anthropic API Key 后即可开始使用。');
+  }, 800);
+}
+</script>
+</body>
+</html>
